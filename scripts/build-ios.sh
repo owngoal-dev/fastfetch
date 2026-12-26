@@ -35,32 +35,12 @@ for tool in cmake ninja; do
 done
 
 ios_sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
-macos_sdk="$(xcrun --sdk macosx --show-sdk-path)"
-[[ -d "$ios_sdk" && -d "$macos_sdk" ]] || { echo "error: need both the iPhoneOS and macOS SDKs; install Xcode" >&2; exit 69; }
+[[ -d "$ios_sdk" ]] || { echo "error: need the iPhoneOS SDK; install Xcode" >&2; exit 69; }
 
 echo "building $PROGRAM for iOS $MIN_IOS ($ARCH)" >&2
 echo "  SDK: $ios_sdk" >&2
 
 mkdir -p "$scratch_dir"
-
-# The iPhoneOS SDK omits headers for APIs that iOS nevertheless exports:
-# libproc, the routing/interface sysctls, and most of IOKit (power sources,
-# storage, HID, graphics). Borrow exactly those headers from the macOS SDK;
-# anything the iOS SDK does provide keeps winning because the shim only holds
-# what is missing. This is what theos/Procursus do with their patched SDKs.
-shim="$scratch_dir/sdk-shim"
-rm -rf "$shim"
-mkdir -p "$shim/sys" "$shim/net" "$shim/IOKit"
-for header in libproc.h sys/proc_info.h sys/kern_control.h sys/user.h net/route.h net/if_mib.h net/if_media.h; do
-    [[ -e "$ios_sdk/usr/include/$header" ]] && continue
-    [[ -e "$macos_sdk/usr/include/$header" ]] || { echo "error: macOS SDK has no $header" >&2; exit 69; }
-    ln -s "$macos_sdk/usr/include/$header" "$shim/$header"
-done
-for entry in "$macos_sdk"/System/Library/Frameworks/IOKit.framework/Headers/*; do
-    name="$(basename "$entry")"
-    [[ -e "$ios_sdk/System/Library/Frameworks/IOKit.framework/Headers/$name" ]] && continue
-    ln -s "$entry" "$shim/IOKit/$name"
-done
 
 # Keep pkg-config from feeding Homebrew's macOS .pc files into an iOS build.
 # Everything optional is dlopen'd at runtime anyway.
@@ -68,13 +48,6 @@ empty_pkgconfig="$scratch_dir/empty-pkgconfig"
 mkdir -p "$empty_pkgconfig"
 export PKG_CONFIG_LIBDIR="$empty_pkgconfig"
 unset PKG_CONFIG_PATH
-
-# Every translation unit sees <TargetConditionals.h> and the SoC-name helper
-# (patches/0002), so the iOS hunks in upstream files carry no #include lines:
-# upstream reshuffles its include lists often, and each one was a conflict.
-chip_header="$(cd -- "$src_dir" && pwd -P)/src/common/apple/chip_ios.h"
-[[ -f "$chip_header" ]] || { echo "error: $chip_header is missing; patches/ not applied" >&2; exit 66; }
-prefix_flags="-include TargetConditionals.h -include $chip_header"
 
 build_dir="$scratch_dir/build"
 cmake -S "$src_dir" -B "$build_dir" -G Ninja \
@@ -84,8 +57,6 @@ cmake -S "$src_dir" -B "$build_dir" -G Ninja \
     -DCMAKE_OSX_DEPLOYMENT_TARGET="$MIN_IOS" \
     -DCMAKE_OSX_SYSROOT=iphoneos \
     -DCMAKE_MACOSX_BUNDLE=OFF \
-    -DCMAKE_C_FLAGS="-isystem $shim $prefix_flags" \
-    -DCMAKE_OBJC_FLAGS="-isystem $shim $prefix_flags" \
     -DBUILD_FLASHFETCH=OFF \
     -DBUILD_TESTS=OFF \
     -DENABLE_WORDEXP=OFF \

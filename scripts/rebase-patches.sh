@@ -61,7 +61,9 @@ if [[ "$mode" == "apply" ]]; then
     failed=0
     for patch_file in "${patches[@]}"; do
         name="$(basename "$patch_file")"
-        if output="$(patch -d "$work_dir" -p1 -F"$fuzz" --no-backup-if-mismatch -i "$patch_file" 2>&1)"; then
+        if git -C "$work_dir" apply --whitespace=nowarn "$patch_file" 2>/dev/null; then
+            echo "$name: clean"
+        elif output="$(patch -d "$work_dir" -p1 -t -N -F"$fuzz" --no-backup-if-mismatch -i "$patch_file" </dev/null 2>&1)"; then
             if grep -qE 'offset|fuzz' <<<"$output"; then
                 echo "$name: applied with offsets"
             else
@@ -70,7 +72,7 @@ if [[ "$mode" == "apply" ]]; then
         else
             failed=1
             echo "$name: REJECTS"
-            grep -i 'hunk\|saving rejects' <<<"$output" | sed 's/^/    /'
+            (grep -i 'hunk\|saving rejects\|ignored\|failed' <<<"$output" || true) | sed 's/^/    /'
         fi
     done
 

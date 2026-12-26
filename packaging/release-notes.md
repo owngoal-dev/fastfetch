@@ -19,11 +19,8 @@ Run `fastfetch` in a terminal on device. Your config goes in `~/.config/fastfetc
 
 ## About this build
 
-Upstream [`fastfetch-cli/fastfetch@@UPSTREAM_SHORT@`](https://github.com/fastfetch-cli/fastfetch/commit/@UPSTREAM_REF@), plus the patches that port it to iOS: an iOS CMake target, iOS implementations of the OS, display, packages, CPU/GPU naming and chassis detectors, and no-op fallbacks for the macOS-only ones (Wi-Fi, Bluetooth, sound, fonts, wallpaper, media, brightness, camera, OpenGL). See [`patches/`](https://github.com/owngoal-dev/fastfetch/tree/@TAG@/patches).
+Upstream [`fastfetch-cli/fastfetch@@UPSTREAM_SHORT@`](https://github.com/fastfetch-cli/fastfetch/commit/@UPSTREAM_REF@) (which includes native iOS support), plus minimal bootstrap-path patches so one arm64 binary discovers `<bootstrap>/etc/` and dpkg's `status` database on rootless (`/var/jb`), RootHide (randomized jbroot), and rootful layouts alike. See [`patches/`](https://github.com/owngoal-dev/fastfetch/tree/@TAG@/patches).
 
 Verify your download against `SHA256SUMS`.
 
 **Full changelog**: https://github.com/owngoal-dev/fastfetch/commits/@TAG@
-
-This release restores the iOS fallbacks removed upstream and updates
-the build for the current Apple SDK interfaces. RootHide device validation is pending.
