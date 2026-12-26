@@ -49,58 +49,31 @@ local checkout execute the same code.
 
 ## How the iOS port works
 
-Upstream has no iOS target; `if(APPLE)` means macOS. The port is six patches:
+Upstream fastfetch 2.73+ ships native iOS support (CMake `iOS` target,
+MobileGestalt and IOKit detectors, compat headers for `libproc` and
+`IOHIDManager`, and `nosupport` fallbacks for macOS-only detectors).
 
-- `0001-ios-cmake-target` — inside the Apple branch, `if(IOS)` swaps out the
-  detectors that need AppKit, CoreWLAN, IOBluetooth, the CoreAudio HAL,
-  CoreDisplay, KextManager or AppleScript for the existing `_nosupport`
-  fallbacks, adds the iOS files, and links only frameworks the iOS SDK has.
-- `0002-ios-detection-sources` — new files: `os_ios.m` (iOS/iPadOS name,
-  version, build; `idLike = macos` so the Apple logo is picked),
-  `displayserver_ios.c` (panel size, scale and PPI from MobileGestalt's
-  unprotected `main-screen-*` keys; WM reported as SpringBoard),
-  `packages_ios.c` (dpkg count from the bootstrap's status file),
-  `opengl_ios.c` (unsupported), `common/apple/chip_ios.c` (SoC name from
-  the device tree's `chosen/chip-id`, e.g. 0x8027 → "Apple A12Z Bionic",
-  via upstream's Asahi code table extended with the A-series).
-- `0003-ios-sdk-guards` — `TARGET_OS_IPHONE` / `__has_include` guards in
-  shared Apple files (AppleScript, OpenGL/OpenCL headers and the macOS-only
-  GameController/HID bridge). iOS keeps the IOHID gamepad detector.
-- `0004-ios-bootstrap-config-dir` — `<bootstrap>/etc/` added to the config
-  search path, derived from the executable path.
-- `0005-ios-hardware-names` — the kernel's CPU brand string on iOS is the
-  literal "Apple processor", `MTLCreateSystemDefaultDevice()` returns nil
-  for a command-line process, and there is no `IOAccelerator` class. CPU
-  and GPU are named from the chip id; the GPU entry is the `AGXAccelerator`
-  IORegistry service (core count from `GPUConfigurationVariable/num_cores`,
-  usage and memory from `PerformanceStatistics`, clock from `pmgr` like on
-  macOS). Chassis is Tablet/Handset by `hw.machine`. KextManager and Metal
-  are compiled out on iOS.
-- `0006-ios-portable-fallbacks` — no-op font, media, sound and wallpaper
-  detectors removed by upstream 2.69.0, with the current function signatures.
+To keep one arm64 binary working across **rootless** (`/var/jb`), **RootHide**
+(randomized jbroot), and **rootful** (`/`) without hardcoding a single prefix,
+this repository carries two small, self-contained patches:
 
-Patches into upstream files add no `#include` lines. `build-ios.sh`
-force-includes `<TargetConditionals.h>` and the self-contained
-`common/apple/chip_ios.h` into every translation unit, because upstream edits
-its include lists often (2.70.0 added `common/debug.h` everywhere) and every
-include hunk was a conflict. Keep new hunks inside function bodies, away from
-include lists, and keep `chip_ios.h` free of project headers.
+- `0001-ios-bootstrap-config-dir` — derives `<bootstrap>/etc/` from
+  `<bootstrap>/usr/bin/fastfetch` in `FFPlatform_unix.c` (`getConfigDirs`),
+  matching upstream's existing `${exePath}/../share` data-dir lookup.
+- `0002-ios-bootstrap-packages` — derives `<bootstrap>` from `exePath` in
+  `packages_ios.c` (`ffDetectPackagesImpl`) and probes both Procursus
+  (`var/lib/dpkg/status`) and legacy (`Library/dpkg/status`) locations before
+  falling back to fixed candidates.
 
-Everything else Apple-flavoured (memory, battery, power adapter, disks,
-network, processes, host name via `IODeviceTree:/product`, terminal/shell
-walk) compiles and links unchanged — the iPhoneOS SDK just omits the headers.
-`build-ios.sh`
-symlinks the missing headers (libproc, routing sysctls, most of IOKit) from
-the macOS SDK into a shim include dir. Only headers the iOS SDK lacks go in
-the shim, so the iOS SDK's own declarations keep winning.
+Keep patches minimal, confined to function bodies, and free of `#include`
+edits so future upstream releases apply cleanly with minimal drift.
 
 Two SDK traps, both handled in `build-ios.sh`:
 
 - The iOS 27 SDK declares `pipe2`, so CMake's `check_function_exists` says
   yes, but no device before iOS 27 has it. `HAVE_PIPE2=0` is pinned.
 - Any C API newer than `MIN_IOS` is weak-linked and NULL on older devices. The
-  build script lists weak imports; every one must be null-checked in source
-  (currently only `VTRegisterSupplementalVideoDecoderIfAvailable`, which is).
+  build script lists weak imports; every one must be checked in source.
   Objective-C methods newer than `MIN_IOS` are worse: no weak symbol, just an
   unrecognized-selector crash. Guard them with `@available`, never by
   silencing `-Wunguarded-availability-new`.
@@ -108,10 +81,6 @@ Two SDK traps, both handled in `build-ios.sh`:
 Verified on device: iPad Pro 11" (2nd gen, A12Z), iPadOS 18.5, rootless
 Dopamine. The roothide package is the same binary in the other layout and
 has not been installed on a roothide device yet.
-
-Detectors that are intentionally `nosupport` on iOS: Wi-Fi, Bluetooth,
-sound, font, wallpaper, media, brightness, camera, kernel modules, OpenGL,
-OpenCL. Adding one back means an iOS implementation, not a macOS framework.
 
 ## Layout
 

@@ -30,12 +30,10 @@ Packaging, not a fork. There is no application source here: the build fetches
 fastfetch at a pinned commit, applies the patches in `patches/`, cross-compiles
 it with CMake against the iPhoneOS SDK, and produces the two packages.
 
-Upstream has no iOS target, so the patches add one: iOS implementations of the
-OS, display, packages (dpkg) and OpenGL detectors, no-op fallbacks for the
-macOS-only ones (Wi-Fi, Bluetooth, sound, fonts, wallpaper, media, brightness,
-camera), and a config search path derived from where the binary was installed
-so the same build works in `/var/jb`, a RootHide jbroot, or `/`. See
-`AGENTS.md`.
+Upstream fastfetch 2.73+ ships native iOS support. The small patches in
+`patches/` derive the bootstrap root from the executable path so the same arm64
+binary discovers `<bootstrap>/etc/` and dpkg's `status` database on `/var/jb`,
+a RootHide jbroot, or `/`. See `AGENTS.md`.
 
 ## Build it yourself
 
