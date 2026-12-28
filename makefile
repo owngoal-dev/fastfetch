@@ -29,8 +29,8 @@ DEVICE_INSTALLER := $(ROOT_DIR)/scripts/install-device.sh
 # Which bootstrap layout the .deb is for. roothide is relocated into the jbroot
 # it picked this boot; a rootless bootstrap lives at a fixed /var/jb. One arm64
 # binary backs both — only the layout and the architecture label differ. The
-# binary never names a bootstrap path: it finds its presets, its etc and dpkg
-# relative to where it was installed (patches/0004, packages_ios.c).
+# binary never names a bootstrap path: upstream derives its presets, etc and
+# dpkg status path relative to where fastfetch was installed.
 PACKAGE_FLAVOR ?= roothide
 ifeq ($(PACKAGE_FLAVOR),roothide)
 PACKAGE_PREFIX       :=
@@ -104,10 +104,16 @@ check:
 	@[[ "$(UPSTREAM_REF)" =~ ^[0-9a-f]{40}$$ ]] || \
 		echo "    warning: UPSTREAM_REF is not a full commit sha; builds are not reproducible"
 	@echo "==> patch set"
-	@ls "$(ROOT_DIR)"/patches/*.patch >/dev/null
-	@for patch in "$(ROOT_DIR)"/patches/*.patch; do \
-		test -s "$$patch" || { echo "error: $$patch is empty" >&2; exit 65; }; \
-	done
+	@test -d "$(ROOT_DIR)/patches" || { echo "error: missing patches directory" >&2; exit 66; }
+	@shopt -s nullglob; \
+	patches=("$(ROOT_DIR)"/patches/*.patch); \
+	if (( $${#patches[@]} == 0 )); then \
+		echo "    (no patches)"; \
+	else \
+		for patch in "$${patches[@]}"; do \
+			test -s "$$patch" || { echo "error: $$patch is empty" >&2; exit 65; }; \
+		done; \
+	fi
 	@echo "==> packaging inputs"
 	@for input in packaging/DEBIAN/control packaging/fastfetch.entitlements \
 		packaging/release-notes.md; do \

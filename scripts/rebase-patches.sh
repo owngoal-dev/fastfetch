@@ -41,8 +41,13 @@ work_dir="$repository_root/build/rebase"
 # Context lines patch(1) may ignore per hunk; follow-upstream.sh lowers it.
 fuzz="${FUZZ:-3}"
 [[ "$fuzz" =~ ^[0-3]$ ]] || { echo "error: FUZZ must be 0-3" >&2; exit 64; }
+shopt -s nullglob
 patches=("$repository_root"/patches/*.patch)
-[[ -f "${patches[0]}" ]] || { echo "no patches/ to rebase" >&2; exit 65; }
+shopt -u nullglob
+if ((${#patches[@]} == 0)); then
+    echo "no patches/ to rebase"
+    exit 0
+fi
 
 if [[ "$mode" == "apply" ]]; then
     if [[ ! -d "$work_dir/.git" ]]; then

@@ -49,24 +49,16 @@ local checkout execute the same code.
 
 ## How the iOS port works
 
-Upstream fastfetch 2.73+ ships native iOS support (CMake `iOS` target,
-MobileGestalt and IOKit detectors, compat headers for `libproc` and
-`IOHIDManager`, and `nosupport` fallbacks for macOS-only detectors).
+Upstream fastfetch ships native iOS support (CMake `iOS` target, MobileGestalt
+and IOKit detectors, compat headers for `libproc` and `IOHIDManager`,
+`nosupport` fallbacks for macOS-only detectors, executable-relative bootstrap
+path derivation for `<bootstrap>/etc/` and `dpkg/status`, iGhostVT terminal and
+font detection, SpringBoard WM, WMTheme, and PosterKit wallpaper).
 
-To keep one arm64 binary working across **rootless** (`/var/jb`), **RootHide**
-(randomized jbroot), and **rootful** (`/`) without hardcoding a single prefix,
-this repository carries two small, self-contained patches:
-
-- `0001-ios-bootstrap-config-dir` — derives `<bootstrap>/etc/` from
-  `<bootstrap>/usr/bin/fastfetch` in `FFPlatform_unix.c` (`getConfigDirs`),
-  matching upstream's existing `${exePath}/../share` data-dir lookup.
-- `0002-ios-bootstrap-packages` — derives `<bootstrap>` from `exePath` in
-  `packages_ios.c` (`ffDetectPackagesImpl`) and probes both Procursus
-  (`var/lib/dpkg/status`) and legacy (`Library/dpkg/status`) locations before
-  falling back to fixed candidates.
-
-Keep patches minimal, confined to function bodies, and free of `#include`
-edits so future upstream releases apply cleanly with minimal drift.
+All previously shipped bootstrap-path patches have been merged upstream, so
+`patches/` currently contains no `.patch` files. If future packaging-only fixes
+are needed, keep patches minimal, confined to function bodies, and free of
+`#include` edits so future upstream releases apply cleanly with minimal drift.
 
 Two SDK traps, both handled in `build-ios.sh`:
 
@@ -78,9 +70,10 @@ Two SDK traps, both handled in `build-ios.sh`:
   unrecognized-selector crash. Guard them with `@available`, never by
   silencing `-Wunguarded-availability-new`.
 
-Verified on device: iPad Pro 11" (2nd gen, A12Z), iPadOS 18.5, rootless
-Dopamine. The roothide package is the same binary in the other layout and
-has not been installed on a roothide device yet.
+Verified on both RootHide (`iphoneos-arm64e`) and rootless (`iphoneos-arm64`)
+layouts, including config/data path discovery, dpkg package counting,
+SpringBoard WM, WMTheme, PosterKit wallpaper, and iGhostVT terminal/font
+detection.
 
 ## Layout
 
