@@ -19,7 +19,7 @@ Run `fastfetch` in a terminal on device. Your config goes in `~/.config/fastfetc
 
 ## About this build
 
-Upstream [`fastfetch-cli/fastfetch@@UPSTREAM_SHORT@`](https://github.com/fastfetch-cli/fastfetch/commit/@UPSTREAM_REF@) (which includes native iOS support), plus minimal bootstrap-path patches so one arm64 binary discovers `<bootstrap>/etc/` and dpkg's `status` database on rootless (`/var/jb`), RootHide (randomized jbroot), and rootful layouts alike. See [`patches/`](https://github.com/owngoal-dev/fastfetch/tree/@TAG@/patches).
+Upstream [`fastfetch-cli/fastfetch@@UPSTREAM_SHORT@`](https://github.com/fastfetch-cli/fastfetch/commit/@UPSTREAM_REF@) (built verbatim from upstream: native iOS support, automatic bootstrap-path discovery for `<bootstrap>/etc/` and dpkg's `status` across rootless, RootHide, and rootful layouts, iGhostVT terminal and font detection, SpringBoard WM, WMTheme, and PosterKit wallpaper).
 
 Verify your download against `SHA256SUMS`.
 

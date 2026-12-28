@@ -28,7 +28,6 @@ source "$repository_root/configuration/upstream.env"
 shopt -s nullglob
 patches=("$patch_dir"/*.patch)
 shopt -u nullglob
-((${#patches[@]} > 0)) || { echo "error: patches/ holds no .patch files" >&2; exit 66; }
 
 version_file="$repository_root/configuration/version.txt"
 package_version="$(tr -d '[:space:]' <"$version_file")"
@@ -39,9 +38,11 @@ upstream_version="${package_version%%-*}"
 }
 
 stamp_input="$UPSTREAM_REPO@$UPSTREAM_REF"$'\n'
-for patch in "${patches[@]}"; do
-    stamp_input+="$(shasum -a 256 "$patch" | cut -d ' ' -f 1)  $(basename "$patch")"$'\n'
-done
+if ((${#patches[@]} > 0)); then
+    for patch in "${patches[@]}"; do
+        stamp_input+="$(shasum -a 256 "$patch" | cut -d ' ' -f 1)  $(basename "$patch")"$'\n'
+    done
+fi
 stamp="$(printf '%s' "$stamp_input" | shasum -a 256 | cut -d ' ' -f 1)"
 stamp_file="$work_dir/.owngoal-source-stamp"
 
@@ -68,14 +69,16 @@ git -C "$work_dir" clean -qfdx
 resolved_ref="$(git -C "$work_dir" rev-parse HEAD)"
 echo "checked out $resolved_ref"
 
-for patch in "${patches[@]}"; do
-    echo "applying $(basename "$patch")"
-    if ! git -C "$work_dir" apply --whitespace=nowarn "$patch"; then
-        echo "error: $(basename "$patch") does not apply to $resolved_ref" >&2
-        echo "       upstream moved; rebase the patch or repin UPSTREAM_REF" >&2
-        exit 65
-    fi
-done
+if ((${#patches[@]} > 0)); then
+    for patch in "${patches[@]}"; do
+        echo "applying $(basename "$patch")"
+        if ! git -C "$work_dir" apply --whitespace=nowarn "$patch"; then
+            echo "error: $(basename "$patch") does not apply to $resolved_ref" >&2
+            echo "       upstream moved; rebase the patch or repin UPSTREAM_REF" >&2
+            exit 65
+        fi
+    done
+fi
 
 # The package version tracks upstream's CMake project version. Refuse to build
 # a tree whose `fastfetch --version` would disagree with the .deb.
